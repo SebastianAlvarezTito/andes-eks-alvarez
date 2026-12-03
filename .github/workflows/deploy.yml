@@ -1,0 +1,61 @@
+name: Deploy API to Amazon EKS
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "apps/api/**"
+  workflow_dispatch:
+
+env:
+  AWS_REGION: us-east-1
+  EKS_CLUSTER_NAME: andes-eks-alvarez
+  ECR_REPOSITORY: andes-api
+  K8S_NAMESPACE: andes-prod
+
+jobs:
+  build-and-deploy:
+    name: Build, Push ECR & Deploy EKS
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar credenciales temporales de AWS Academy
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-region: ${{ env.AWS_REGION }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+
+      - name: Iniciar sesión en Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Construir y subir imagen de andes-api a ECR
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build -t "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" ./apps/api
+          docker push "$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG"
+
+      - name: Configurar kubeconfig para EKS
+        run: |
+          aws eks update-kubeconfig --region "$AWS_REGION" --name "$EKS_CLUSTER_NAME"
+
+      - name: Actualizar Deployment de API en EKS y esperar rollout
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          kubectl set image deployment/api \
+            api="$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" \
+            -n "$K8S_NAMESPACE"
+          kubectl rollout status deployment/api \
+            -n "$K8S_NAMESPACE" \
+            --timeout=180s
+          kubectl get pods -n "$K8S_NAMESPACE" -l app=api -o wide

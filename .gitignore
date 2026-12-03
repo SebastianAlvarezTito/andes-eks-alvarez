@@ -1,0 +1,50 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+tfplan
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+
+# Kubernetes Secrets (nunca subir secretos reales)
+k8s/*secret.yaml
+k8s/*secret*.yml
+!k8s/*.example.yaml
+!k8s/*.example.yml
+
+# Variables de entorno y credenciales AWS
+.env
+.env.*
+!.env.example
+.aws/
+credentials
+*credentials*.csv
+*accessKeys*.csv
+*.pem
+*.key
+kubeconfig
+*.kubeconfig
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+
+# Node.js
+node_modules/
+npm-debug.log*
+
+# Sistema operativo y editores
+.DS_Store
+Thumbs.db
